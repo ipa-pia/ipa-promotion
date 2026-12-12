@@ -4,13 +4,15 @@
 
 本记录对应 LEOK-19 的验收脚本、README 文档和对 `feat/mcp` 的独立检查。
 
-**当前复核基线：`feat/mcp` 的 HEAD**（本行用自指写法，不钉死某个 SHA——钉死的那棵树写不进它自己）。这份记录落地时 HEAD ≥ `180260713a6a1b710be690e9e49742ee8246398b`（把基线前移到 PR #17 合入后的 doc-only 提交，父提交 `8a69e94bc9f73ddd7c9881ad838b3d8d6c27b958` = PR #17 的 merge commit，其父提交 `cd924a40` + `de55fdb9`）；读本行的人请自己取一次 `git rev-parse feat/mcp`，本行只保证**下界**，不替代快照。历史基线**只作沿革用，别再当成当前状态证据**：`cd924a40…` 是 PR #16 合入后的 HEAD，`135fceac…` 是 PR #15，`e0382070…` 是 PR #12 / #13 / #14 按序合入后的 HEAD，`cfed99c9…` 是 PR #11 升级 `@nuxt-tmpl/nuxt` 到 0.2.11 后的 HEAD。**2026-11-06 这一轮 `pnpm test` / `pnpm lint` / `pnpm test:mcp` 的复测基线已经搬到 `origin/main` 的 HEAD**（`git rev-parse origin/main`），不再是 `feat/mcp`：#21 把 `feat/mcp` 合进了 `main`，那条分支此后停在 `e6fe639c`，`main` 走在它前面。
+**当前复核基线：`feat/mcp` 的 HEAD**（本行用自指写法，不钉死某个 SHA——钉死的那棵树写不进它自己）。这份记录落地时 HEAD ≥ `180260713a6a1b710be690e9e49742ee8246398b`（把基线前移到 PR #17 合入后的 doc-only 提交，父提交 `8a69e94bc9f73ddd7c9881ad838b3d8d6c27b958` = PR #17 的 merge commit，其父提交 `cd924a40` + `de55fdb9`）；读本行的人请自己取一次 `git rev-parse feat/mcp`，本行只保证**下界**，不替代快照。历史基线**只作沿革用，别再当成当前状态证据**：`cd924a40…` 是 PR #16 合入后的 HEAD，`135fceac…` 是 PR #15，`e0382070…` 是 PR #12 / #13 / #14 按序合入后的 HEAD，`cfed99c9…` 是 PR #11 升级 `@nuxt-tmpl/nuxt` 到 0.2.11 后的 HEAD。**2026-11-06 这一轮 `pnpm test` / `pnpm lint` / `pnpm test:mcp` 的复测基线已经搬到 `origin/main` 的 HEAD**（`git rev-parse origin/main`），不再是 `feat/mcp`：#21 把 `feat/mcp` 合进了 `main`，那条分支此后停在 `e6fe639c`，`main` 走在它前面。**2026-12-12 这一轮（LEOK-193：模板与 schema 依赖升版）又把复测基线搬到 PR #27 的分支 `agent/minimax-code/leok-193`**（`git rev-parse origin/agent/minimax-code/leok-193`），base 是 `main`；这轮的线上部署与复验对象也是该分支的一次 Vercel 生产部署。
 
 **逐 blob 取证的对象是「取证时的工作树」，不是某棵树**：下面 7 个 blob 在 `8a69e94b` 与 `18026071` 两棵树里是同一份（这两次提交之间它们没动过），也与取证时的工作树逐字节一致：`README.md` `c862587b`、`package.json` `47306186`、`scripts/rls-policy-spec.mjs` `d71b8367`、`scripts/rls-policy-spec.test.mjs` `488fd29a`、`scripts/typecheck-with-provider.mjs` `5d52e60c`、`scripts/verify-mcp.mjs` `55c7e356`、`supabase/migrations/20261026000000_promotion_rls.sql` `86fd3f03`。**`docs/mcp-acceptance.md`（本文件）与 `docs/mcp-design.md` 被显式排除**——这两份文档的 blob 恰恰随基线与措辞一起变，把它们写进"与某棵树一致"的清单里就是自指破口：`8a69e94b` 树里的本文件不是你现在读到的这一份。被排除的是文档，不是判据：真源 `d71b8367` 与工件 `86fd3f03` 自 #12 落地起逐字节未变，即 #15 / #16 / #17 三个 PR 的门禁加固都没有动过渲染语义。**但上面那句「未变」的时间范围只到 #17 为止，别拿它当 `main` 的现状**：PR #20（LEOK-30）把真源推进到 `716880d1`、测试跟着变成 `fb71ba12`，而 `README.md`（`b20c953d`）与 `package.json`（`492177b4`，#19 把模板前移到 0.2.12）也各自动过——本段列的 7 个 blob 在 `main` 上只剩 3 个仍是所列取值（`scripts/typecheck-with-provider.mjs` `5d52e60c`、`scripts/verify-mcp.mjs` `55c7e356`、工件 `supabase/migrations/20261026000000_promotion_rls.sql` `86fd3f03`）。逐 blob 取证的对象是那两棵历史树，不是当前 `main`；要看当前取值，读上一段的基线行与「`pnpm test:mcp` 端到端」那一行。
 
 下面「离线证据」的仓库内检查**于 2026-11-06 在 `main` 的 HEAD 上重跑取值**：`pnpm test` 5 个文件 / **115 项**（`scripts/rls-policy-spec.test.mjs` **81** 项 + 其余 4 个文件 34 项）、`pnpm lint` 0 error（2 条既有 warning）。取值时的基线同样用自指写法，读本行的人自己执行一次 `git rev-parse origin/main`（重跑时为 `6fdc3535`；写下这句话的那笔提交是它之后的提交，本行钉的是**取值的基线**，不是本文件所在的树）。更早那版「与 `18026071` 只差本文件几行措辞的工作树」上的读数（5 文件 / 100 项）已由本次实跑取代，别再当成当前状态。Vercel Preview 的观测对象是 `cfed99c9` 的部署，与更早的部署一起不再作为当前状态证据（观测方法保留在文末）。**PR #21（`feat/mcp` → `main`）已于 2026-11-01T09:39:22Z 合并**，merge commit `2ed1114e`，父提交 `b120bc3e`（main 侧）+ `e6fe639c`（feat/mcp 侧）——它不再是一件待推进的事。
 
-**当前结论：模板路由、MCP HTTP 边界与全部凭据无关项已独立复验通过；真实 OAuth/RLS 端到端验收尚未通过。** 本地环境没有 `.env` 或 MCP 测试变量；Vercel Preview 已配置 Supabase provider、URL 和 anon key，但还没有真实 OAuth 管理员/普通用户 token、管理员浏览器会话 Cookie 或数据库只读连接。不能据此声称 `pnpm test:mcp` 或生产上线门禁通过。代码合入 `main` 这件事本身已经发生（PR #21 于 2026-11-01T09:39:22Z 合并，merge commit `2ed1114e`）；仍未定的是**发布上线**，由 leoking 决定，不由开发侧推进。
+**2026-12-12（LEOK-193）这一轮重跑取值**：基线是 PR #27 的分支 `agent/minimax-code/leok-193`（`git rev-parse origin/agent/minimax-code/leok-193`）。`pnpm test` 5 个文件 / **116 项**（`scripts/rls-policy-spec.test.mjs` **81** 项 + 其余 4 个文件 35 项 —— `server/utils/auth-routes.test.ts` 由 20 增至 21，LEOK-193 新增一条把客户端与服务端两份内置豁免表钉在一起的断言）；`pnpm lint` 0 error（2 条既有 warning）；`pnpm typecheck` 通过；`pnpm build` 通过；**`pnpm test:mcp` 39/39 全绿**（凭据齐备，见下）。本轮的模板与 schema 依赖升版（`@nuxt-tmpl/*` 0.2.12 → 0.2.14 等）不触碰 RLS 工件与真源，`scripts/rls-policy-spec.mjs`、`scripts/rls-policy-spec.test.mjs`、工件 `supabase/migrations/20261026000000_promotion_rls.sql` 三者逐字节未变。
+
+**当前结论（2026-12-12 更新）：真实 OAuth/RLS 端到端验收已通过。** 2026-11-06 那轮记的「本地环境没有 `.env` 或 MCP 测试变量」已不成立——验收环境补齐了（真实 OAuth 管理员/普通用户 token、管理员浏览器会话 Cookie、目标库只读连接串，凭据在本地 `.env.acceptance`，不进仓库），`pnpm test:mcp` 在目标 Supabase 上 **39/39 全绿**，新增测试数据已清理并复查。模板路由、MCP HTTP 边界与全部凭据无关项此前已独立复验通过，本轮在依赖升版（`@nuxt-tmpl/*` 0.2.12 → 0.2.14）后重跑仍全绿。仍未定的是**发布上线**，由 leoking 决定，不由开发侧推进。
 
 ## 当前基线的离线证据（2026-10-26）
 
@@ -18,11 +20,11 @@
 
 | 验收项 | 结论 | 证据 |
 |---|---|---|
-| 依赖可全新安装 | 通过 | `rm -rf node_modules` + `pnpm install --frozen-lockfile` 成功（pnpm 10.34.8，1536 个包）；另用 `git archive` 干净副本**删 `pnpm-lock.yaml`** 后 `pnpm install` 全新解析成功，`@nuxt-tmpl/nuxt` 落到 `0.2.12` 且 `patch_hash` 生效 |
+| 依赖可全新安装 | 通过 | **2026-12-12（LEOK-193）重跑**：`rm -rf node_modules pnpm-lock.yaml` 后用**全新 store**（`pnpm install --store-dir /tmp/pnpm-store-leok193`，不复用旧 store 缓存掩盖 404）全新解析成功；随后 `pnpm install --frozen-lockfile` 在新 lockfile 下通过。`@nuxt-tmpl/nuxt` 与 `@nuxt-tmpl/core` 落到 `0.2.14`（原 `0.2.12` 已被上游下架），`@ipa-vue/core` `0.3.17`、`@ipa-schema/auth` `1.1.5`、`@ipa-schema/api` `1.1.5`、`@ipa-schema/ai` `0.1.0`、`@ipa-schema/crud` `1.0.3`；lockfile 里已无任何 `workspace:` 协议残留 |
 | RFC 9728 发现元数据，`authorization_servers` 指向 `.../auth/v1` | **通过**（issuer 指向与公开可达性都已裸请求实测） | **① 指向目标 issuer —— 通过**。`GET https://www.leoking.xyz/.well-known/oauth-protected-resource/api/v1/mcp` → 200，`resource` = `https://www.leoking.xyz/api/v1/mcp`、`authorization_servers[0]` = `https://oxyvzrwntcadsxyrooal.supabase.co/auth/v1`（指向目标项目、非占位）、`scopes_supported` 为 OIDC 四项、`bearer_methods_supported` 含 `header`。<br>**② 公开可达性 —— 通过**。2026-11-01 在生产**裸请求**复核，全程不带任何绕过头（响应头 `server: Vercel`、`x-vercel-id: sin1::iad1::…`，逐条核过）。<br>**③ 此前的「公开可达性 = 阻塞」结论作废**：那条阻塞观测打在**没有 alias 的那次部署的 hashed deployment URL** 上，而第三方 MCP 客户端用的不是那个地址。三条 URL 的豁免关系不同，复验前先确认自己打的是哪一条：<br>· **hashed deployment URL**（`ipa-promotion-<hash>-xdewxs.vercel.app`）受 Vercel Deployment Protection 保护，裸请求 **302 → `vercel.com/sso-api`**；<br>· **生产 alias** `ipa-promotion.vercel.app` **可达**，且同一处理器的 `resource` 随请求 origin 派生成 `https://ipa-promotion.vercel.app/api/v1/mcp`；<br>· **自定义域** `www.leoking.xyz` **可达**；`leoking.xyz` 裸域 308 → `www`。<br>当前项目设置 `ssoProtection.deploymentType = prod_deployment_urls_and_all_previews`（`vercel project protection` 只读核对，未读取任何 bypass 密钥值），该值只保护生产 hashed deployment URL 与全部 Preview，生产 alias 与自定义域都在豁免范围内；`all_except_custom_domains` 至少同样豁免自定义域，**但该模式下生产 alias 是否仍可达未经实测，别把它当接入保障**。稳定接入地址因此取 `https://www.leoking.xyz/api/v1/mcp`（见 README「接入地址」）。<br>**时性说明**：更早巡检记录的生产 200 / 401 / 405 属于**更早的部署**，不能当作当前状态；每次复验都以当时 `Ready` 的生产部署重新取证。<br>本地 `.output` 返回构建期占位 `https://placeholder.supabase.co/auth/v1`（本地构建未注入真实 Supabase URL），只证明端点存在与形状正确，不用于该判定 |
 | `/oauth/consent` 来自模板，项目未自建 | 通过 | 无 `app/pages/oauth/`；`server`、`app` 全仓无自建 `.well-known`/consent 实现；zh 与 `/en/oauth/consent` 别名均 200 `text/html` 且含 `</html>`；Vercel 构建路由含 `oauth/consent` 与 `.well-known/oauth-protected-resource/[...]` |
 | MCP 端点可用、鉴权边界正确 | 部分通过 | 匿名/凭据无关部分已实测通过（下一张表）；**六工具的 403 边界与 RLS 隔离未验证**（需真实 token） |
-| `pnpm test:mcp` 端到端 | 未通过（缺的只是凭据） | 2026-11-06 在 `main` HEAD 实跑：脚本在启动服务、写测试数据之前退出 1，逐项列出缺失的 6 项真实环境配置（`NUXT_PUBLIC_SUPABASE_URL`、`NUXT_PUBLIC_SUPABASE_ANON_KEY`、`MCP_TEST_ADMIN_ACCESS_TOKEN`、`MCP_TEST_USER_ACCESS_TOKEN`、`MCP_TEST_ADMIN_SESSION_COOKIE`、`MCP_TEST_DATABASE_URL`）与生产构建产物 `.output/server/index.mjs`；本文「尚未验证的上线门禁」各条仍成立。**此前登记的 `main` 侧障碍已解除**：那条曾记为「仅在 `feat/mcp` 达成、`main` 上仍是 PG 15 永红的那版 `scripts/rls-policy-spec.mjs`（blob `d71b8367`）」，现已核实 **`main` 上该文件是 `716880d1`**（PR #20 / LEOK-30 合入的结果），含 PG 15+ 的 deparse 处理——`permissive` 归一化后逐项比对（PG ≥ 15 给 `'PERMISSIVE'` / `'RESTRICTIVE'` 文本而非 boolean）、`auth.jwt()` 去 schema 限定符——也就是那道门禁在 `main` 上已经成立，`main` 与 `feat/mcp` 在这条上没有差别。 |
+| `pnpm test:mcp` 端到端 | **通过（2026-12-12，LEOK-193）** | 凭据齐备后于 PR #27 分支基线实跑：**39/39 项通过，0 项失败**（RLS 开关与三条策略同工件一致、无未登记额外策略；RFC 9728 发现端点 200 且 `authorization_servers` 指向目标 Supabase；模板同意页可访问且项目未覆盖；无 token / 坏 token 各 401 + `WWW-Authenticate`；`GET`/`DELETE` 405 + `Allow: POST`；六工具列表与逐字段 schema；管理员读写；普通用户读与四种写拒绝；PostgREST 直连 insert/update 被 RLS 拒绝；下架记录可见性；`GET /api/promotion` 领域对象对照；入参上限；探针与主 fixture 清理并复查）。**此前（2026-11-06）记的「未通过（缺的只是凭据）」是那轮的状态，已被本轮取代**：当时脚本在启动服务、写测试数据之前退出 1，逐项列出缺失的 6 项真实环境配置；现在这 6 项都由验收环境提供。RLS 工件与真源本轮逐字节未变（依赖升版不触碰 RLS）。**沿革留档**：此前登记的 `main` 侧障碍（`scripts/rls-policy-spec.mjs` 仍是 PG 15 永红的 `d71b8367`）已由 PR #20 / LEOK-30 解除，`main` 上该文件是 `716880d1`，含 PG 15+ 的 deparse 处理——`permissive` 归一化后逐项比对（PG ≥ 15 给 `'PERMISSIVE'` / `'RESTRICTIVE'` 文本而非 boolean）、`auth.jwt()` 去 schema 限定符。 |
 | README「MCP 接入」完整 | 通过 | 含硬前置条件、模板复用边界表、稳定接入地址与接入方自查判据（`resource` 随 origin、401 + `WWW-Authenticate`、405 + `Allow: POST`）、发现端点正确/错误用法对比、`publicRoutes` 放行依据、六工具权限表、验收变量表与「缺配置不算通过」声明 |
 | 未自建模板已提供的组件 | 通过 | 唯一 `.well-known` 命中是 `server/api/v1/mcp.post.ts` 里拼 401 challenge 的 URL 字符串，非实现 |
 | 英文路由 302 循环已消失 | 通过 | `Accept-Language: en` 下 `/` 一跳 302 → `/en` 200，`/en/sign-in` 200 |
@@ -82,12 +84,12 @@
 | `pnpm typecheck:supabase` | 通过（#13 已合入）；等价于原先手工执行的 `NUXT_PUBLIC_AUTH_PROVIDER=supabase pnpm exec nuxt prepare && NUXT_PUBLIC_AUTH_PROVIDER=supabase pnpm typecheck` |
 | `NUXT_PUBLIC_AUTH_PROVIDER=supabase NUXT_PUBLIC_SUPABASE_URL=https://dummy-project.supabase.co NUXT_PUBLIC_SUPABASE_ANON_KEY=dummy pnpm build` | 通过；仅用于本地 build/路由产物验证，不是目标项目联调；Nuxt Image `nuxt/server` unresolved warning 仍出现 |
 | `pnpm lint` | 通过，0 error；有 2 条既有 warning（`app/error.vue`、`server/api/auth/[...all].ts`） |
-| `pnpm test` | 通过，5 个测试文件、**115 项**测试（34 项既有 + `scripts/rls-policy-spec.test.mjs` 的 **81** 项 RLS 工件/断言校验）。2026-11-06 在 `main` HEAD 实跑取值（基线见开头那段，`git rev-parse main`）；逐文件：`scripts/rls-policy-spec.test.mjs` 81、`server/utils/auth-routes.test.ts` 20、`server/utils/mcp.test.ts` 7、`shared/contracts/promotion.test.ts` 4、`server/utils/auth-identity.test.ts` 3。此前登记的「100 项（33 + 67）」是 #20 之前的读数，两项都已过旧 |
+| `pnpm test` | 通过，5 个测试文件、**116 项**测试（35 项既有 + `scripts/rls-policy-spec.test.mjs` 的 **81** 项 RLS 工件/断言校验）。**2026-12-12 在 PR #27 分支 `agent/minimax-code/leok-193` 实跑取值**（基线见开头那段）；逐文件：`scripts/rls-policy-spec.test.mjs` 81、`server/utils/auth-routes.test.ts` **21**、`server/utils/mcp.test.ts` 7、`shared/contracts/promotion.test.ts` 4、`server/utils/auth-identity.test.ts` 3。`auth-routes.test.ts` 由 20 增至 21 是 LEOK-193 的模板升版所致：新增一条断言把客户端（`@ipa-schema/auth` 的 `DEFAULT_PUBLIC_ROUTES`）与服务端（`@nuxt-tmpl/core` 内联的同一张表）两份内置豁免表钉在一起。此前登记的「115 项（34 + 81）」是 2026-11-06 的读数、「100 项（33 + 67）」是 #20 之前的读数，两项都已过旧 |
 | `node --check scripts/verify-mcp.mjs` | 通过 |
 | `node scripts/verify-mcp-guard-flow.mjs` | 通过；注入 4 项故障后按设计累计失败并以 exit 1 退出 |
-| `pnpm test:mcp` | 按设计以 exit 1 退出，清楚列出缺失的 6 项真实环境配置；未启动服务、未写测试数据，因此不是端到端通过 |
+| `pnpm test:mcp` | **通过（2026-12-12）**：凭据齐备后实跑 **39/39 项通过，0 项失败**，退出码 0；测试数据已清理并复查。此前登记的「按设计以 exit 1 退出…」是缺凭据那轮的状态，已被本轮取代 |
 
-第一次裸跑 `pnpm typecheck` 时没有设置构建期 `NUXT_PUBLIC_AUTH_PROVIDER`，Nuxt 未生成 `useSupabaseClient` 自动导入并报错；这是构建期常量缺失，不是代码回归。现已固化为 `pnpm typecheck:supabase`（见 README「本地构建与验收」）。本地仍没有目标 OAuth token、管理员 Cookie 或 RLS 数据库连接，无法完成后续真实端到端验收。
+第一次裸跑 `pnpm typecheck` 时没有设置构建期 `NUXT_PUBLIC_AUTH_PROVIDER`，Nuxt 未生成 `useSupabaseClient` 自动导入并报错；这是构建期常量缺失，不是代码回归。现已固化为 `pnpm typecheck:supabase`（见 README「本地构建与验收」）。**2026-12-12 更新**：本地已具备目标 OAuth token、管理员 Cookie 与 RLS 数据库连接（凭据在本地 `.env.acceptance`，不进仓库），真实端到端验收已完成，见下「上线门禁」与「线上复验」两节。
 
 ## 脚本覆盖范围
 
@@ -97,16 +99,35 @@
 
 验收 guard 的回归覆盖管理员核验查询错误、非 RLS UPDATE 错误、RLS 允许的零行 UPDATE（并通过管理员记录核验确认未变）、意外记录清理零行但记录仍残留，以及工具字段新增 `pattern` 等未声明约束。以上 guard 共用验收脚本的检查计数器；`scripts/verify-mcp-guard-flow.mjs` 用模拟故障验证累计失败会让进程以 exit 1 退出。该模拟仅验证失败处理路径，不替代真实 Supabase OAuth/RLS 端到端验收。
 
-## 尚未验证的上线门禁
+## 线上复验（2026-12-12，LEOK-193 依赖升版后重新部署并复核）
 
-- [ ] 使用目标 Supabase 项目执行 `pnpm build`，确认构建 provider 为 `supabase`。
-- [ ] 获取真实 OAuth 管理员和普通用户 access token；Auth `getUser` 验证 token 后，确认管理员仅由 `app_metadata.role=admin` 判定。**这是本能力的单点风险**：OAuth 签发的 JWT 若不带 `app_metadata.role`，六个写工具对管理员一律 403，RLS 写策略同样拒绝。
-- [ ] 管理员浏览器会话 Cookie 可访问 `GET /api/promotion`，用于与 MCP 读对象进行结构和值对照。
-- [ ] 用只读数据库连接核实目标 `promotion` 表的 `relrowsecurity` 与策略内容符合 `supabase/migrations/20261026000000_promotion_rls.sql`（`cmd`/`roles`/`permissive` 逐列比对，`using`/`with check` 规范化后整串相等；表达式形状不同会判失败并附原始值、标记「未识别形状，需人工复核」，需人确认后回填 §3.5 快照）。
-- [ ] **执行工件的前置**：核对手工库现有策略是否与工件的三条重复或冲突（含同义但异名的策略）。工件从不删除未登记策略，重放「成功」后 RLS 仍可能是未登记策略与三条叠加的状态（`permissive` 的 OR 叠加＝放宽，`restrictive` 的 AND 叠加＝收窄）；若目标库尚未执行过该工件，需 leoking 批准后再上线。**别用「新角色没被 grant 过所以自然兜住」代替核验**：工件不写 `to` 即 `to public`，`PUBLIC` 覆盖此后新建的任何角色，而 `service_role` 带 `BYPASSRLS` 不受策略约束。
-- [ ] 在真实目标库完成管理员新增、修改、软下架、普通用户隔离及 RLS 直连拒绝测试，并确认临时记录清理成功。
+依赖升版的直接后果是「Vercel 的下一次构建会炸」，因此这一轮必须重新部署并在线复核。部署对象：PR #27 分支 `agent/minimax-code/leok-193` 的一次 Vercel **生产**部署 `https://ipa-promotion-iuuwo9q3h-xdewxs.vercel.app`，已 alias 到 `https://www.leoking.xyz`（构建 2m，部署 Ready 4m）。
+
+**这次构建本身就是一条证据**：Vercel 用仓库里新提交的 `pnpm-lock.yaml` 在**全新环境**里跑安装与构建，成功了 —— 即「干净安装可成功」在 Vercel 的基础设施上被独立复现，而不只是在本机。
+
+四个点用 `vercel curl`（CLI 代为通过部署保护，全程不带绕过头）逐条复核：
+
+| 点 | 结果 | 取证 |
+|---|---|---|
+| RFC 9728 发现元数据 | **通过** | `GET https://www.leoking.xyz/.well-known/oauth-protected-resource/api/v1/mcp` → 200；`resource` = `https://www.leoking.xyz/api/v1/mcp`；`authorization_servers[0]` = `https://oxyvzrwntcadsxyrooal.supabase.co/auth/v1`（指向目标 Supabase 的 `/auth/v1`，非占位）；`scopes_supported` 为 OIDC 四项、`bearer_methods_supported` 含 `header` |
+| `POST /api/v1/mcp` 无 token | **通过** | → **401**；`www-authenticate: Bearer realm="ipa-promotion", resource_metadata="https://www.leoking.xyz/.well-known/oauth-protected-resource/api/v1/mcp"`；body `{"error":"unauthorized"}`。响应头 `server: Vercel`、`x-vercel-id: hnd1::iad1::ssc2c-…`，是应用响应而非平台保护 |
+| `GET /api/v1/mcp` | **通过** | → **405** + `allow: POST` |
+| `GET /oauth/consent` | **通过** | → **200** `content-type: text/html;charset=utf-8`；`/en/oauth/consent` 同样 200。**是模板页**：项目全仓没有自建同意页（`app/pages/` 只有 `dashboard` 与 `index.vue`），部署产物的 `authPageRouting` 别名表里有 `oauth-consent` 条目（该表只收录模板挂载的页面） |
+
+部署产物另有两处佐证「线上跑的确实是 0.2.14 而不是 0.2.12」：`authPageRouting` 的别名表含 **`auth-confirm`** 条目（`/auth/confirm` 与 `/en/auth/confirm`，0.2.14 才新增），且序列化出的 `publicRoutes` 为 `["re:^/\\.well-known/oauth-protected-resource(/|$)", "/api/v1/mcp", "/auth/confirm"]` —— 与本地构建一致，也与 README「publicRoutes 放行说明」一节记的值一致。
+
+## 上线门禁（2026-12-12 逐条核对，全部通过）
+
+- [x] 使用目标 Supabase 项目执行 `pnpm build`，确认构建 provider 为 `supabase`。2026-12-12：Vercel 生产构建用项目配置的 `NUXT_PUBLIC_AUTH_PROVIDER=supabase` 完成。
+- [x] 获取真实 OAuth 管理员和普通用户 access token；Auth `getUser` 验证 token 后，确认管理员仅由 `app_metadata.role=admin` 判定。**这是本能力的单点风险**：OAuth 签发的 JWT 若不带 `app_metadata.role`，六个写工具对管理员一律 403，RLS 写策略同样拒绝。2026-12-12：`pnpm test:mcp` 用真实管理员 token 的 `create_promotion` / `update_promotion` / `set_promotion_active` / `delete_promotion` 全部成功（写工具走 `assertAdmin` → `app_metadata.role === "admin"`），普通用户 token 的四个写工具全部 403 —— 判定确实只认 `app_metadata.role`。
+- [x] 管理员浏览器会话 Cookie 可访问 `GET /api/promotion`，用于与 MCP 读对象进行结构和值对照。2026-12-12：脚本的「`list_promotions` 记录与 `GET /api/promotion` 的领域对象一致」「`get_promotion` 记录与 `GET /api/promotion` 的领域对象一致」两项通过。
+- [x] 用只读数据库连接核实目标 `promotion` 表的 `relrowsecurity` 与策略内容符合 `supabase/migrations/20261026000000_promotion_rls.sql`（`cmd`/`roles`/`permissive` 逐列比对，`using`/`with check` 规范化后整串相等；表达式形状不同会判失败并附原始值、标记「未识别形状，需人工复核」，需人确认后回填 §3.5 快照）。2026-12-12：只读连接核到 RLS 已启用，三条策略逐项与工件一致，**无未登记的额外策略** —— 库里不存在与工件重复/冲突的手工策略，工件无需重放（回填 §3.5 快照仍可另做）。
+- [x] **执行工件的前置**：核对手工库现有策略是否与工件的三条重复或冲突（含同义但异名的策略）。工件从不删除未登记策略，重放「成功」后 RLS 仍可能是未登记策略与三条叠加的状态（`permissive` 的 OR 叠加＝放宽，`restrictive` 的 AND 叠加＝收窄）；若目标库尚未执行过该工件，需 leoking 批准后再上线。**别用「新角色没被 grant 过所以自然兜住」代替核验**：工件不写 `to` 即 `to public`，`PUBLIC` 覆盖此后新建的任何角色，而 `service_role` 带 `BYPASSRLS` 不受策略约束。2026-12-12：只读核验的结论是目标库策略集与工件完全一致（无额外行），故不存在叠加态，**本轮无需执行工件**。
+- [x] 在真实目标库完成管理员新增、修改、软下架、普通用户隔离及 RLS 直连拒绝测试，并确认临时记录清理成功。2026-12-12：`pnpm test:mcp` 的 39 项里逐项覆盖（管理员 create/list/get/update/软下架/删除、普通用户只读上架记录、`includeInactive` 被拒 403、四个写工具 403、直连 PostgREST insert/update 被 RLS 拒绝或零行影响且管理员确认记录未变），收尾三行确认临时与意外记录均已删除并复查。
 - [x] 最终 Preview 的发现元数据、模板 consent 页面、无 token 401 challenge、GET/DELETE 405 已通过 Vercel 授权绕过独立验证；平台 SSO 302 已与应用响应区分。
-- [ ] 真实 `pnpm test:mcp` 在目标 Supabase 上完整通过，并确认新增测试数据清理成功。
+- [x] 真实 `pnpm test:mcp` 在目标 Supabase 上完整通过，并确认新增测试数据清理成功。2026-12-12：**39/39 通过，0 失败**，清理三行确认记录已删除。
+
+（剩余的「发布上线」决定仍由 leoking 拍板，不由开发侧推进。）
 
 缺少任一脚本必需配置时，脚本会在启动服务或写入测试数据之前退出。mock token、模拟数据库、只完成 build/lint/typecheck，均不能代替以上真实联调证据。
 
