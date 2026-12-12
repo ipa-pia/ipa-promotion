@@ -1,0 +1,19 @@
+server/utils/auth-routes.test.ts
+  s_2d7af0a63e6d53::t_49b13343cb56c3 4,11,15-16,30-31,36-45,119-133,137-150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "331f6ca51dd9e07adc7fa01eb840839f8e08b2b6",
+  "prompts": {},
+  "sessions": {
+    "s_2d7af0a63e6d53": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a1ac68-7ce9-7d31-9fa2-22063695ee4b",
+        "model": "unknown"
+      },
+      "human_author": "xdewx <present150608@sina.com>"
+    }
+  }
+}
