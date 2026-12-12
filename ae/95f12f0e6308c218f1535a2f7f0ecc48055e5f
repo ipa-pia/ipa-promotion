@@ -1,0 +1,14 @@
+docs/mcp-acceptance.md
+  h_6539c3a3cd32c4 7,13-15,23,27,87,90,92,102-106,108-126,128-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ae95f12f0e6308c218f1535a2f7f0ecc48055e5f",
+  "prompts": {},
+  "humans": {
+    "h_6539c3a3cd32c4": {
+      "author": "xdewx <present150608@sina.com>"
+    }
+  }
+}
