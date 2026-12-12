@@ -1,0 +1,14 @@
+pnpm-workspace.yaml
+  h_6539c3a3cd32c4 21-22,24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e1cbb0df3c004b3b9ae84c9157d8a6ceb1469a2a",
+  "prompts": {},
+  "humans": {
+    "h_6539c3a3cd32c4": {
+      "author": "xdewx <present150608@sina.com>"
+    }
+  }
+}
