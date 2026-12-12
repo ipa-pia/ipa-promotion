@@ -1,0 +1,22 @@
+docs/food-delivery-mcp-boundary-review.md
+  h_6539c3a3cd32c4 1-262
+docs/food-delivery-mcp-design.md
+  h_6539c3a3cd32c4 1-275
+docs/food-delivery-p0a-contract.md
+  h_6539c3a3cd32c4 1-40
+scripts/food-delivery/canonical.mjs
+  h_6539c3a3cd32c4 1-107
+scripts/food-delivery/canonical.test.mjs
+  h_6539c3a3cd32c4 1-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "795e8bae4bd0860eaa1cdabb480c406ce92d05f3",
+  "prompts": {},
+  "humans": {
+    "h_6539c3a3cd32c4": {
+      "author": "xdewx <present150608@sina.com>"
+    }
+  }
+}
