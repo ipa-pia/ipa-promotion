@@ -3,7 +3,7 @@
 > 状态：**已定稿**（产品决策已确认 2026-10-24，见 §0.1）
 > 关联 issue：LEOK-14（总纲）· LEOK-16（本方案）
 > 参照实现：`ipa-changelog` 的 IPA-80（工具面）/ IPA-86（一切以模板为准）
-> 核实基线：`@nuxt-tmpl/nuxt@0.2.12` 与 `@nuxt-tmpl/core@0.2.12`（npm 发布产物已核对）、本仓库 MCP 分支
+> 核实基线：`@nuxt-tmpl/nuxt@0.2.14` 与 `@nuxt-tmpl/core@0.2.14`（npm 发布产物已核对）、本仓库 MCP 分支
 > 性质：**方案文档，不含业务实现代码**。阶段 2/3 按本文落点实现。
 
 ---
@@ -34,7 +34,7 @@
 
 ## 1. 已核实事实
 
-### 1.1 模板复用面（`@nuxt-tmpl/nuxt@0.2.12`，发布产物已核对）
+### 1.1 模板复用面（`@nuxt-tmpl/nuxt@0.2.14`，发布产物已核对）
 
 | 能力 | 产物 | 结论 |
 |---|---|---|
@@ -42,23 +42,29 @@
 | OAuth 同意页 | `runtime/pages/oauth/consent.vue` + `runtime/components/oauth/DefaultOAuthConsent.vue` | provider = `supabase` 且项目未自建同名页时自动注册；UI 可用 `useAuthForms({ OAuthConsentForm })` 替换 |
 | Bearer 客户端 | `runtime/server/utils/supabase.js` → `createTokenSupabaseClient(token)` | 模板已提供，MCP 鉴权与数据访问直接复用 |
 | 响应解包 | `runtime/server/utils/api-response.js` → `skipResponseWrap(event)` | 模板已提供，用于绕过 `apiResponse` 插件的信封包裹 |
-| 路由豁免清单 | `@nuxt-tmpl/core@0.2.12` → `isSafeRoute()` | 内置豁免 `["/__nuxt_error", "/oauth/consent", "/.well-known", "/authorize", "/token"]` |
+| 路由豁免清单 | `@nuxt-tmpl/core@0.2.14` → `isSafeRoute()` | 内置豁免 `["/__nuxt_error", "/oauth/consent", "/.well-known", "/authorize", "/token"]` |
 
 ### 1.2 本次复核对既有侦察结论的**修正**（重要）
 
-《mcp-recon.md》与父 issue 的"关键前置事实 3"写的是"**MCP 端点与发现元数据路径都必须加进 `nuxtTmpl.auth.publicRoutes`**"。逐行核对 `@nuxt-tmpl/core@0.2.12` 后，结论需要修正：
+《mcp-recon.md》与父 issue 的"关键前置事实 3"写的是"**MCP 端点与发现元数据路径都必须加进 `nuxtTmpl.auth.publicRoutes`**"。逐行核对 `@nuxt-tmpl/core@0.2.14` 后，结论需要修正：
 
 1. **`/.well-known` 与 `/oauth/consent` 无需显式放行，i18n 英文 consent 同样无需别名**。core 的 `isSafeRoute(path, guestRoutes, publicRoutes)` 内部恒定并入内置豁免清单 `["/__nuxt_error", "/oauth/consent", "/.well-known", "/authorize", "/token"]`；它不剥离 i18n locale 前缀，但模板的服务端鉴权读的是 `authPageRouting.policyPath(path)` —— 已注册的本地化页面会被规范化为 canonical path（`/en/oauth/consent` → `/oauth/consent`）后再判定，因此英文 consent 也命中该内置项。MCP 端点需单独配置在 `publicRoutes`，且路径前缀应限定为 `/api/v1/mcp`，避免同级 API 跳过全局鉴权。
    → `guestRoutes` 为英文首页、登录、注册和 dashboard 补齐与默认路径等价的别名；英文首页使用锚定正则 `re:^/en/?$`，避免放行 `/en` 下其他路径。**不要**为英文 consent 再加 `publicRoutes` 别名 —— 模板的 `publicRoutes` 与本页别名机制都按原始路径匹配，加了反而会放行别的 provider 从不注册的路由（见 `shared/utils/auth-routes.ts` 的注释）。
 2. **`nuxtTmpl.mcp.enabled` 的默认值是 `false`**（`module.mjs` 的 `defaults` 里 `mcp: { enabled: false }`，注册条件是 `options.mcp?.enabled !== false`）。
    → 必须显式写 `mcp: { enabled: true }`，否则发现元数据**根本不会出现**。
-3. **core 必须与 nuxt 同版本升级**。豁免清单在 **core** 里；当前项目将两者固定为 `0.2.12`，避免 runtime 与 core 行为错配。
+3. **core 必须与 nuxt 同版本升级**。豁免清单在 **core** 里；当前项目将两者固定为 `0.2.14`，避免 runtime 与 core 行为错配。
    → 版本升级必须同时覆盖 `@nuxt-tmpl/nuxt` 与 `@nuxt-tmpl/core`；workspace override 也必须保持一致。
 4. **发现元数据的 `resource` 由请求路径后缀决定**。模板 handler：`suffix = pathname.replace(/^\/\.well-known\/oauth-protected-resource/, "")`，`resource = origin + (suffix || "/")`。
    → 客户端应请求 `/.well-known/oauth-protected-resource/api/v1/mcp`，才能拿到 `resource = <origin>/api/v1/mcp`（与实际端点对齐）。请求不带后缀会拿到 `resource = <origin>/`，**指向错误**。
 5. **模板的 auth guard 用的是 `user_metadata.role`**（`runtime/server/guards/supabase.js`），客户端可改、不可用于鉴权。本项目继续以 `app_metadata.role` 为准，**两者不可混用**。
 6. **模板的 api 错误处理器会把 `/api/*` 的异常包成 `{code,data,message}` 信封**（`runtime/server/handlers/api-error-handler.js`）。
    → MCP 端点的错误**一律「返回 Response」而不是 `throw`**，避免被包成 API 信封而丢失 OAuth 语义。
+7. **豁免清单有两份拷贝，必须同步**。服务端判定的 `isSafeRoute` 取自 `@nuxt-tmpl/core`（其发布产物把表**内联**进去了），客户端判定的 `getAuthMode` 取自 `@ipa-schema/auth` 的 `DEFAULT_PUBLIC_ROUTES`（另一份）。`@nuxt-tmpl/core@0.2.14` 与 `@ipa-schema/auth@1.1.5` 两张表一致，均为 `["/__nuxt_error", "/oauth/consent", "/.well-known", "/authorize", "/token"]`；而 `@ipa-schema/auth@1.0.0` 那份只有 `["/__nuxt_error"]` —— 所以升级前英文 consent 在客户端只能靠页面自己的 `definePageMeta({ auth: "public" })` 放行，服务端却一直由 core 的内置豁免放行。
+   → 两端口径现已对齐，`/.well-known` 的豁免照旧生效，不需要在 `nuxtTmpl.auth.publicRoutes` 里补写；`server/utils/auth-routes.test.ts` 用一条断言把两张表钉在一起，任一侧漂移即失败。
+8. **`@nuxt-tmpl/nuxt@0.2.14` 的发布产物依赖里有 6 条 `workspace:*`**：`@ipa-schema/ai`、`@ipa-schema/api`、`@ipa-schema/auth`、`@ipa-schema/logging`、`@ipa-vue/core`、`@nuxt-tmpl/core`（0.2.12 有 5 条，0.2.14 新增的是 `@ipa-schema/ai`）；其中 `@ipa-schema/ai` 自己再带一条 `workspace:*` 指向 `@ipa-schema/crud`，后者又指回 `@ipa-schema/api`。
+   → 单独安装时这 6 个包都要 override 到 registry 上实际发布的版本，否则 `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`（LEOK-193 实测踩到）。同一批 override 还必须覆盖上游「发新版即下架旧版」导致的 404 —— 见 §8 R6。
+9. **0.2.14 的 `authPageRouting` 不再输出 `baseURL`**，并新增 Supabase 邮件确认落地页 `/auth/confirm`（及其 `/en` 别名）；该路径由模板在 supabase provider 下直接放进 `publicRoutes`。
+   → 本项目的 `shared/utils/auth-routes.ts` 不受影响（只用 guest/public 路径，不读 `baseURL`）；`server/utils/auth-routes.test.ts` 的 `pageRouting` 夹具按 0.2.14 的构建产物重新采集。
 
 ### 1.3 本项目业务模型（复核确认）
 
@@ -507,7 +513,7 @@ export default defineEventHandler(async (event) => {
 | 会话客户端 | `createServerSupabaseClient(event)` | 现有 HTTP 管理接口继续使用，不动 |
 | 路由豁免 | core 内置豁免 `/.well-known`、`/oauth/consent`；模板按 canonical path 判定本地化页面 | 默认路径与英文 consent 都**不加进** `publicRoutes` |
 
-**发布依赖依据**：`@nuxt-tmpl/nuxt@0.2.12` 的服务端鉴权中间件从配套 `@nuxt-tmpl/core@0.2.12` 调用 `isSafeRoute`；core 内置豁免 `/.well-known` 与 `/oauth/consent`。服务端判定读的是 `authPageRouting.policyPath(path)` —— 已注册的本地化页面先规范化为 canonical path（`/en/oauth/consent` → `/oauth/consent`）再判定，所以英文 consent 同样命中该内置项，**项目不需要为它加 `/en` 别名**（`shared/utils/auth-routes.ts` 明确注释不要加：那会放行别的 provider 从不注册的路由）。客户端 `getAuthMode` 使用相同路由配置；`shared/utils/auth-routes.ts` 的回归用例同时检查两端，并确认未知英文路径与业务 API 仍为 required/非 safe。
+**发布依赖依据**：`@nuxt-tmpl/nuxt@0.2.14` 的服务端鉴权中间件从配套 `@nuxt-tmpl/core@0.2.14` 调用 `isSafeRoute`；core 内置豁免 `/.well-known` 与 `/oauth/consent`。服务端判定读的是 `authPageRouting.policyPath(path)` —— 已注册的本地化页面先规范化为 canonical path（`/en/oauth/consent` → `/oauth/consent`）再判定，所以英文 consent 同样命中该内置项，**项目不需要为它加 `/en` 别名**（`shared/utils/auth-routes.ts` 明确注释不要加：那会放行别的 provider 从不注册的路由）。客户端 `getAuthMode` 使用相同路由配置；`shared/utils/auth-routes.ts` 的回归用例同时检查两端，并确认未知英文路径与业务 API 仍为 required/非 safe。
 
 ### 6.2 项目自建（模板未提供）
 
@@ -574,7 +580,7 @@ export default defineEventHandler(async (event) => {
 | **R3** | P1 | **audience 未绑定 MCP resource**：Supabase OAuth 服务端可能忽略 RFC 8707 的 `resource` 参数，token 的 `aud` 只能是 `authenticated` | 为其它资源签发的 token 可能被重放到 MCP 端点 | 以 `iss` + `aud === "authenticated"` + 服务端 `getUser` 校验作为等效强度；记录为已知残留风险，接受 |
 | **R4** | P1 | **OAuth 同意页只授予 OIDC scope**（`openid/email/profile/phone`），无业务 scope | 不能用 scope 做业务鉴权 | 已定案：权限判定只用 `app_metadata.role`；写进 README 与工具描述 |
 | **R5** | P1 | **Consent 页面依赖 Supabase provider**：保护资源元数据在 0.2.11 已不再受 provider 条件限制，但同意页仍依赖 Supabase | provider 未设为 supabase 时 consent 流程不可用 | 部署环境固化 provider=supabase；README 写明；真实 OAuth 验收 |
-| **R6** | P1 | **模板版本混搭**：`nuxt` 与 `core` 版本不一致时，豁免清单与发现元数据行为可能不一致 | 路由豁免或 discovery 行为不一致 | package direct pin 与 workspace override 同步固定 `@nuxt-tmpl/nuxt` / `@nuxt-tmpl/core` 为 `0.2.12` |
+| **R6** | P1 | **模板版本混搭**：`nuxt` 与 `core` 版本不一致时，豁免清单与发现元数据行为可能不一致 | 路由豁免或 discovery 行为不一致 | package direct pin 与 workspace override 同步固定 `@nuxt-tmpl/nuxt` / `@nuxt-tmpl/core` 为 `0.2.14`；另需注意上游「发新版即下架旧版」——pin 到的版本一旦下架，干净安装即失败（LEOK-193 已因此翻车一次，长期项见 §8） |
 | **R7** | P1 | **apiResponse / api-error-handler 包裹 JSON-RPC 响应** | 客户端收到 `{code,data,message}` 而非 JSON-RPC，MCP 握手失败 | 端点入口 `skipResponseWrap(event)` + 用 h3 的 `defineEventHandler`（**不用** `defineApiHandler`）+ 错误一律返回 Response |
 | **R8** | P1 | **公开读 + AI 写 = 垃圾内容/提示注入风险**：MCP 客户端可能被诱导写入垃圾推广链接或钓鱼 URL | 站点公信力受损、可能有害用户 | 建议增加人工复核或域名白名单（**本期不做**，列入 §8 遗留项） |
 | **R9** | P2 | **写路径无并发控制**：`PATCH` 无乐观锁，HTTP 管理台与 MCP 同时改同一条会互相覆盖 | 数据丢失 | 本期沿用现状；建议后续引入 `updated_at` 乐观锁（MCP 是高并发写入方，收益更大） |
@@ -609,6 +615,10 @@ export default defineEventHandler(async (event) => {
 3. **MCP 端点限流**（R10）。
 4. **封面上传的 MCP 工具化**（multipart 传输，生态支持差）。
 5. **`promotion` 表 schema 版本化**（纳入 `supabase/migrations`，R16）—— **RLS 策略部分本期已完成**（`20261026000000_promotion_rls.sql`，真源 `scripts/rls-policy-spec.mjs`）；仍缺建表 DDL 与列类型/长度。
+6. **模板依赖的版本追平机制**（LEOK-193 遗留项）：上游模板仓库「发新版即下架旧版」，本项目靠人工 bump `pnpm-workspace.yaml` 的 overrides 追版本，因此每次模板发版都会复现一次「干净安装必失败」（LEOK-15 从 `0.2.4` 升 `0.2.10`、LEOK-193 从 `0.2.12` 升 `0.2.14`，两次同一个坑）。两个候选方向，等 owner 选：
+   - **CI 门禁**：加一步「所有 pinned 版本在 registry 仍可 fetch」，下架即红 —— 把「发版后才炸」变成「发版时就红」；
+   - **改 pin 策略**：不用精确版本（`^0.2.14`），或把模板发到不回收旧版的 registry。
+   本轮（LEOK-193）只做记录，不实现。
 
 ---
 
@@ -619,7 +629,7 @@ export default defineEventHandler(async (event) => {
 - [ ] `nuxt.config.ts`：`mcp: { enabled: true }`
 - [ ] `nuxt.config.ts`：`auth.publicRoutes` 精确配置 `/api/v1/mcp`；默认路径 `/.well-known`、`/oauth/consent` 走 core 内置豁免，英文 consent 由模板 canonical 规范化后同样命中（**不加** `/en` 别名），英文 guest aliases 见 `shared/utils/auth-routes.ts`
 - [ ] 确认部署环境 `NUXT_PUBLIC_AUTH_PROVIDER=supabase`
-- [x] `@nuxt-tmpl/nuxt` 与 `@nuxt-tmpl/core` 同为 `0.2.12`，direct pin 和 workspace override 对齐
+- [x] `@nuxt-tmpl/nuxt` 与 `@nuxt-tmpl/core` 同为 `0.2.14`，direct pin 和 workspace override 对齐
 
 ### 阶段 2 · RLS 策略落地（工件已入库；执行到目标库需 leoking 批准，见 §3.5）
 
