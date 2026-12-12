@@ -1,19 +1,20 @@
 import { isSafeRoute } from "@nuxt-tmpl/core"
 import { getAuthMode } from "@ipa-schema/auth"
 import { describe, expect, it } from "vitest"
-// Published 0.2.12 has no `exports` subpath for runtime/utils, so the template's own
+// Published 0.2.14 has no `exports` subpath for runtime/utils, so the template's own
 // resolver is reached by relative file path — the point of this test is to run the
 // shipped normalization, not a local copy of it.
 import { getAuthPageMode, getAuthPageResolver } from "../../node_modules/@nuxt-tmpl/nuxt/dist/runtime/utils/authPageRouting.js"
 import { authGuestRoutes, authPublicRoutes } from "../../shared/utils/auth-routes"
 
 // Captured from `NUXT_PUBLIC_AUTH_PROVIDER=supabase nuxt build` on
-// @nuxt-tmpl/nuxt 0.2.12: the serialized
+// @nuxt-tmpl/nuxt 0.2.14: the serialized
 // runtimeConfig.public.nuxtTmpl.authPageRouting in
 // .output/server/chunks/nitro/nitro.mjs. Regenerate that build and diff this object
 // whenever the page table or the template version changes.
+// 0.2.14 相对 0.2.12 的两处差异：不再输出 `baseURL`；新增 Supabase 邮件确认落地页
+// /auth/confirm（及其 /en 别名）。
 const pageRouting = {
-  baseURL: "/",
   locales: ["zh-CN", "en"],
   aliases: [
     { path: "/dashboard", canonicalPath: "/dashboard", locale: "zh-CN", key: "dashboard" },
@@ -26,17 +27,22 @@ const pageRouting = {
     { path: "/en/sign-up/:slug(.*)*", canonicalPath: "/sign-up/:slug(.*)*", locale: "en", key: "sign-up", templatePage: "sign-up" },
     { path: "/oauth/consent", canonicalPath: "/oauth/consent", locale: "zh-CN", key: "oauth-consent", templatePage: "consent" },
     { path: "/en/oauth/consent", canonicalPath: "/oauth/consent", locale: "en", key: "oauth-consent", templatePage: "consent" },
+    { path: "/auth/confirm", canonicalPath: "/auth/confirm", locale: "zh-CN", key: "auth-confirm" },
+    { path: "/en/auth/confirm", canonicalPath: "/auth/confirm", locale: "en", key: "auth-confirm" },
   ],
 }
 
 // What the build actually serializes: `NUXT_PUBLIC_AUTH_PROVIDER=supabase nuxt build`
-// leaves publicRoutes as ["re:^/\\.well-known/oauth-protected-resource(/|$)", "/api/v1/mcp"].
-// The module's provider-conditional push of "/oauth/consent" (dist/module.mjs:379-381,
-// inside `extendPages`) does not reach the artifact — Nitro takes its runtimeConfig copy
-// before pages:extend runs, and only `authPageRouting` survives because the module hands
-// that one object over by reference (dist/module.mjs:415-420). Consent therefore rests on
-// two other things, both asserted below: @nuxt-tmpl/core's built-in public list contains
-// "/oauth/consent", and the mounted page carries `definePageMeta({ auth: "public" })`.
+// leaves publicRoutes as ["re:^/\\.well-known/oauth-protected-resource(/|$)", "/api/v1/mcp",
+// "/auth/confirm"]. The module's provider-conditional push of "/oauth/consent"
+// (dist/module.mjs, inside `extendPages`) does not reach the artifact — Nitro takes its
+// runtimeConfig copy before pages:extend runs, and only `authPageRouting` survives
+// because the module hands that one object over by reference.
+// "/auth/confirm" 自 0.2.14 起由模板在 supabase provider 下直接放进 publicRoutes
+// （邮件确认回跳页须未登录可访问），与本项目无关。
+// Consent rests on two other things, both asserted below: @nuxt-tmpl/core's built-in
+// public list contains "/oauth/consent", and the mounted page carries
+// `definePageMeta({ auth: "public" })`.
 const effectivePublicRoutes = authPublicRoutes
 
 const resolver = getAuthPageResolver(pageRouting as never)
@@ -110,14 +116,36 @@ describe("localized auth routes through the template page policy", () => {
     // built-in exemption and the localized alias resolves to it.
     expect(serverSafe("/oauth/consent", effectivePublicRoutes)).toBe(true)
     expect(serverSafe("/en/oauth/consent", effectivePublicRoutes)).toBe(true)
-    // Client: the route lists alone are not enough — @ipa-schema/auth does not carry
-    // that built-in, so the page's own `definePageMeta({ auth: "public" })` is what
-    // makes it public. That meta exists only because the module mounts the consent
-    // page under `provider === "supabase"` (dist/module.mjs:371-376): on any other
-    // provider there is no consent route to be public. Adding an "/en" alias here
-    // would claim public access for a page the build never registers.
-    expect(clientMode("/en/oauth/consent", effectivePublicRoutes)).toBe("required")
+    // Client: since @ipa-schema/auth 1.1.5 the route lists alone ARE enough — its
+    // DEFAULT_PUBLIC_ROUTES now carries the same built-in table @nuxt-tmpl/core
+    // inlines (["/__nuxt_error", "/oauth/consent", "/.well-known", "/authorize", "/token"]),
+    // so the raw matcher clears "/oauth/consent" and the localized alias resolves onto
+    // it. Before 1.1.5 the client's table was only ["/__nuxt_error"], so this path was
+    // "required" and only the page's own `definePageMeta({ auth: "public" })` made it
+    // public. The page meta still exists, and the server already allowed the path in
+    // both versions, so this aligns the client with the server instead of widening
+    // access.
+    // What must NOT change: the project still adds no "/en" alias of its own — the
+    // consent page is mounted by the module only under `provider === "supabase"`
+    // (dist/module.mjs), and unregistered localized paths stay protected
+    // (see the "/en/oauth/consent-other" case above).
+    expect(clientMode("/en/oauth/consent", effectivePublicRoutes)).toBe("public")
+    expect(getAuthMode("/oauth/consent", {}, authGuestRoutes, effectivePublicRoutes)).toBe("public")
     expect(getAuthPageMode("/en/oauth/consent", { auth: "public" }, authGuestRoutes, effectivePublicRoutes, pageRouting as never)).toBe("public")
+  })
+
+  it("keeps the client built-in public list in step with @nuxt-tmpl/core", () => {
+    // The server judges with @nuxt-tmpl/core's inlined table, the client with
+    // @ipa-schema/auth's DEFAULT_PUBLIC_ROUTES. Upstream ships two copies of that
+    // contract, so pin both here: if a future bump desynchronizes them, the client
+    // would redirect to sign-in a path the server already lets through (or the
+    // reverse) and this assertion fails.
+    expect(getAuthMode("/.well-known", {}, authGuestRoutes, effectivePublicRoutes)).toBe("public")
+    expect(getAuthMode("/authorize", {}, authGuestRoutes, effectivePublicRoutes)).toBe("public")
+    expect(getAuthMode("/token", {}, authGuestRoutes, effectivePublicRoutes)).toBe("public")
+    expect(getAuthMode("/__nuxt_error", {}, authGuestRoutes, effectivePublicRoutes)).toBe("public")
+    // …and nothing beyond the built list: /api stays protected.
+    expect(getAuthMode("/api/me", {}, authGuestRoutes, effectivePublicRoutes)).toBe("required")
   })
 
   it("narrows the trailing-slash form of the localized consent page", () => {
