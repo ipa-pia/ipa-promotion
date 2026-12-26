@@ -1,0 +1,34 @@
+.github/workflows/pinned-versions.yml
+  h_6539c3a3cd32c4 1-44
+README.md
+  h_6539c3a3cd32c4 56,60,62-64,122,124
+docs/mcp-acceptance.md
+  h_6539c3a3cd32c4 15-17
+docs/mcp-design.md
+  h_6539c3a3cd32c4 6,37,45,49,55-56,62,64-65,67,516,583,618-620,631
+package.json
+  h_6539c3a3cd32c4 11,33-34,36,38-39
+pnpm-lock.yaml
+  h_6539c3a3cd32c4 8-13,15,28-29,31-32,37-38,43-44,46-47,202-207,220-225,1258-1259,1261,1264-1275,1277-1278,1283-1284,1289-1290,1305-1306,1426-1427,1429-1430,1434,1447,1449-1450,1455-1456,8596-8601,8616-8623,9144,9147,9154-9163,9642,9644-9645,9648-9650,9652,9657,9662-9667,9669-9671,9681,9846-9851,9853,9858-9861,9863-9864,9877,9879,11662,11680,13398,13408,13439-13443,13469,13477,15569
+pnpm-workspace.yaml
+  h_6539c3a3cd32c4 6-15,24-33,35
+scripts/check-pinned-versions.mjs
+  h_6539c3a3cd32c4 1-441
+scripts/check-pinned-versions.test.mjs
+  h_6539c3a3cd32c4 1-229
+server/utils/auth-routes.test.ts
+  h_6539c3a3cd32c4 4,11,16,119-123,125
+shared/utils/auth-routes.ts
+  h_6539c3a3cd32c4 14,17,20-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4ef494a58edbaef1d3e99a6d9f9fb081c68ed68b",
+  "prompts": {},
+  "humans": {
+    "h_6539c3a3cd32c4": {
+      "author": "xdewx <present150608@sina.com>"
+    }
+  }
+}
