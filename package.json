@@ -30,10 +30,10 @@
   "dependencies": {
     "@clerk/nuxt": "^2.2.4",
     "@imengyu/vue3-context-menu": "^1.5.4",
-    "@ipa-schema/api": "^1.1.5",
-    "@ipa-schema/auth": "^1.1.5",
+    "@ipa-schema/api": "^1.1.6",
+    "@ipa-schema/auth": "^1.1.7",
     "@ipa-schema/update": "^0.0.2",
-    "@ipa-vue/core": "^0.3.17",
+    "@ipa-vue/core": "^0.3.18",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@nuxt-tmpl/core": "0.2.17",
     "@nuxt-tmpl/nuxt": "0.2.17",
