@@ -1,0 +1,44 @@
+name: pinned-versions
+
+# 上游发布方会在发版后把历史版本 unpublish / deprecate（见 scripts/check-pinned-versions.mjs
+# 顶部的说明），本仓已经因此连续三次在「干净安装」阶段失败（LEOK-15 / LEOK-193 / LEOK-225）。
+# 这个工作流把「pin 到的版本还在不在」从部署时的意外变成 CI 的常规检查：
+#   - pull_request / push：改动依赖时立刻校验；
+#   - 定时触发：我们没改代码时，上游下架旧版本也能被发现（否则又要等到下一次部署才炸）。
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # 每天一次，错开整点，避免和其他工作流挤在同一个时间窗口。
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pinned-versions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: pin 可用性
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      # 门禁只读 lockfile，不需要把依赖装出来：
+      # pnpm ls --lockfile-only 走的是 lockfile，代价是一次解析而已。
+      # 顺带的好处是 lockfile 与 package.json 不同步时（ERR_PNPM_OUTDATED_LOCKFILE）
+      # 这里就会红，而不是等到部署。
+      - name: 校验被 pin / 被 lock 的版本仍可解析
+        run: pnpm check:pinned

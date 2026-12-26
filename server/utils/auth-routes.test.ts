@@ -1,19 +1,19 @@
 import { isSafeRoute } from "@nuxt-tmpl/core"
 import { getAuthMode } from "@ipa-schema/auth"
 import { describe, expect, it } from "vitest"
-// Published 0.2.14 has no `exports` subpath for runtime/utils, so the template's own
+// Published 0.2.17 has no `exports` subpath for runtime/utils, so the template's own
 // resolver is reached by relative file path — the point of this test is to run the
 // shipped normalization, not a local copy of it.
 import { getAuthPageMode, getAuthPageResolver } from "../../node_modules/@nuxt-tmpl/nuxt/dist/runtime/utils/authPageRouting.js"
 import { authGuestRoutes, authPublicRoutes } from "../../shared/utils/auth-routes"
 
 // Captured from `NUXT_PUBLIC_AUTH_PROVIDER=supabase nuxt build` on
-// @nuxt-tmpl/nuxt 0.2.14: the serialized
+// @nuxt-tmpl/nuxt 0.2.17: the serialized
 // runtimeConfig.public.nuxtTmpl.authPageRouting in
 // .output/server/chunks/nitro/nitro.mjs. Regenerate that build and diff this object
 // whenever the page table or the template version changes.
 // 0.2.14 相对 0.2.12 的两处差异：不再输出 `baseURL`；新增 Supabase 邮件确认落地页
-// /auth/confirm（及其 /en 别名）。
+// /auth/confirm（及其 /en 别名）。2026-12-26 升到 0.2.17 后重采，值逐条相同。
 const pageRouting = {
   locales: ["zh-CN", "en"],
   aliases: [
@@ -116,11 +116,13 @@ describe("localized auth routes through the template page policy", () => {
     // built-in exemption and the localized alias resolves to it.
     expect(serverSafe("/oauth/consent", effectivePublicRoutes)).toBe(true)
     expect(serverSafe("/en/oauth/consent", effectivePublicRoutes)).toBe(true)
-    // Client: since @ipa-schema/auth 1.1.5 the route lists alone ARE enough — its
-    // DEFAULT_PUBLIC_ROUTES now carries the same built-in table @nuxt-tmpl/core
-    // inlines (["/__nuxt_error", "/oauth/consent", "/.well-known", "/authorize", "/token"]),
+    // Client: since @ipa-schema/auth 1.1.7 (the version this repo pins; 1.1.5 and
+    // earlier are no longer resolvable on the registry) the route lists alone ARE
+    // enough — its DEFAULT_PUBLIC_ROUTES now carries the same built-in table
+    // @nuxt-tmpl/core inlines
+    // (["/__nuxt_error", "/oauth/consent", "/.well-known", "/authorize", "/token"]),
     // so the raw matcher clears "/oauth/consent" and the localized alias resolves onto
-    // it. Before 1.1.5 the client's table was only ["/__nuxt_error"], so this path was
+    // it. Before that (1.0.0) the client's table was only ["/__nuxt_error"], so this path was
     // "required" and only the page's own `definePageMeta({ auth: "public" })` made it
     // public. The page meta still exists, and the server already allowed the path in
     // both versions, so this aligns the client with the server instead of widening
