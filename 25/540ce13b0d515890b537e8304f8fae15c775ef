@@ -1,0 +1,19 @@
+pnpm-workspace.yaml
+  s_c69dd203bb4549::t_56fcf52bff362b 6-18,27-36,38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25540ce13b0d515890b537e8304f8fae15c775ef",
+  "prompts": {},
+  "sessions": {
+    "s_c69dd203bb4549": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afba-4bae-72c1-bddf-ce9bb7e10a5d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "xdewx <present150608@sina.com>"
+    }
+  }
+}
