@@ -11,12 +11,18 @@ on:
   push:
     branches:
       - main
+  # 定时触发：我们没改代码时上游照样会发版、下架旧版。只靠 PR/push 触发的话，
+  # 下架要等到下一次有人改动本仓（甚至下一次部署）才会被发现。
+  schedule:
+    # 每天一次，错开整点，避免和其他工作流挤在同一个时间窗口。
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 jobs:
   check-pinned-versions:
     name: 检查 pin 的版本在 registry 上仍可解析
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -24,5 +30,8 @@ jobs:
         with:
           node-version: 22
 
+      # 门禁只读 lockfile，不需要把依赖装出来。
+      # 想连第三方传递依赖一起查（更宽的网，耗时约 1~2 分钟）：
+      #   node scripts/check-pinned-versions.mjs --all
       - name: 检查被 pin / 被 lock 的版本
         run: node scripts/check-pinned-versions.mjs

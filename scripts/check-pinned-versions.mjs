@@ -22,11 +22,17 @@
  *   2. lockfile 已解析版本 —— 传递依赖即使 manifest 没写死，只要 lockfile 钉住了
  *      一个被下架的版本，fetch 阶段同样会炸。只查第 1 类会漏掉这类。
  *
- * 退出码：0 = 全部可解析；1 = 存在已下架的版本。
+ * 退出码：0 = 全部可解析；1 = 存在已下架的版本；2 = registry 求证失败（无法下结论，
+ * 不等于「版本还在」，但也不能当成「版本没了」——两者的处置完全不同）。
+ *
+ * 用法：node scripts/check-pinned-versions.mjs [--all]
+ *   --all  连第三方传递依赖一起查（lockfile 里每一个包都查）。
+ *           默认只查「自有作用域 + 我们手写 pin 的包」，因为只有这些包的旧版本会被
+ *           上游发布工具下架；第三方包的旧版本没人会去撤，逐一查只是噪音。
  */
 
-import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
+
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -151,17 +157,21 @@ export function resolveRegistry(name, npmrc) {
  * - lockfile 版本：只纳入自有作用域（第三方包的旧版本不会被我们的发布工具下架），
  *   但凡是 manifest 里写死的包，无论作用域都纳入。
  */
-export function collectPins({ packageJson, workspaceYaml, lockfile }) {
+export function collectPins({ packageJson, workspaceYaml, lockfile, includeAllScopes = false }) {
   const authored = [
     ...parseExactDeps(packageJson),
     ...parseOverrides(workspaceYaml),
   ]
   const authoredNames = new Set(authored.map(entry => entry.name))
   const locked = parseLockfilePackages(lockfile)
-    .filter(entry => OWN_SCOPES.some(scope => entry.name.startsWith(scope)))
+    .filter(entry => includeAllScopes || OWN_SCOPES.some(scope => entry.name.startsWith(scope)))
     .map(entry => (authoredNames.has(entry.name)
       ? entry
       : { ...entry, source: "pnpm-lock.yaml（传递依赖）" }))
+  // 「值得多问一句是不是被废弃」的条目：手写 pin 的，加上自有作用域的传递依赖。
+  for (const entry of [...authored, ...locked]) {
+    entry.detailed = authoredNames.has(entry.name) || OWN_SCOPES.some(scope => entry.name.startsWith(scope))
+  }
 
   const merged = new Map()
   for (const entry of [...authored, ...locked]) {
@@ -175,44 +185,184 @@ export function collectPins({ packageJson, workspaceYaml, lockfile }) {
   return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
 }
 
-/** 查询某个包在 registry 上的现存版本列表；包不存在时返回 null。 */
-export function fetchAvailableVersions(name, registry) {
+/**
+ * 查询某个包在 registry 上的现存版本列表。
+ *
+ * 刻意不用 `npm view <pkg> versions`：那会为每个包起一次子进程（--all 时是上千次），
+ * 更要紧的是它把「网络抖动 / 子进程失败」和「包真的不存在」表现成同一种失败 ——
+ * 门禁于是会报出一个并不存在的下架事件，让人去升一个其实没问题的版本。
+ *
+ * 这里直接取 registry 的精简 packument（install-v1 格式，体积小），并把三种结局分开：
+ *   - "ok"：拿到了版本表；
+ *   - "not-found"：registry 说这个包不存在（404）；
+ *   - "error"：网络/限流/5xx，重试后仍失败 —— 无法下结论，不当成「已下架」。
+ */
+/** 某个版本的 tarball 地址：{registry}/{name}/-/{basename}-{version}.tgz。 */
+export function tarballUrl(registry, name, version) {
+  const base = registry.replace(/\/+$/, "")
+  const basename = name.slice(name.lastIndexOf("/") + 1)
+  const encoded = name.startsWith("@") ? name.replace("/", "%2F") : encodeURIComponent(name)
+  return `${base}/${encoded}/-/${basename}-${version}.tgz`
+}
+
+/**
+ * 判断「这个版本还能不能被下载」——直接问 registry 要那个版本的 tarball。
+ *
+ * 为什么不用 packument（版本列表）来判：packument 里装着这个包所有版本的元数据，
+ * 大包的体积能到 MB 级，慢网络下一次请求要几十秒，于是「查不到」和「超时」混在一起，
+ * 门禁就会把网络抖动误报成「版本被下架」。tarball 的 HEAD 是几十字节的应答，
+ * 而且它问的正是安装时真正要问的问题：这个版本的包还在不在。
+ *
+ * 三种结局分开：exists / missing（404，版本没了）/ error（问不出结果）。
+ */
+export async function checkVersionExists(name, version, registry, options = {}) {
+  const { fetchImpl = globalThis.fetch, timeoutMs = 30000, retries = 2, retryDelayMs = 500 } = options
+  const url = tarballUrl(registry, name, version)
+  let lastError
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    try {
+      const response = await fetchImpl(url, { method: "HEAD", signal: controller.signal })
+      if (response.status === 404)
+        return { status: "missing" }
+      if (response.status === 200 || response.status === 206)
+        return { status: "exists" }
+      throw new Error(`HTTP ${response.status}`)
+    }
+    catch (error) {
+      lastError = error
+    }
+    finally {
+      clearTimeout(timer)
+    }
+    if (attempt < retries)
+      await new Promise(resolve => setTimeout(resolve, retryDelayMs * 2 ** attempt))
+  }
+  return { status: "error", reason: lastError?.message ?? String(lastError) }
+}
+
+/**
+ * 取某个包的废弃标记（best effort）。
+ * 废弃的版本仍可解析安装，所以它只是提示，不该让门禁变红 —— 查不到就算了。
+ */
+export async function fetchDeprecationNotice(name, version, registry, options = {}) {
+  const { fetchImpl = globalThis.fetch, timeoutMs = 15000 } = options
+  const base = registry.replace(/\/+$/, "")
+  const encoded = name.startsWith("@") ? name.replace("/", "%2F") : encodeURIComponent(name)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const stdout = execFileSync(
-      "npm",
-      ["view", name, "versions", "--json", `--registry=${registry}`],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-    )
-    const parsed = JSON.parse(stdout)
-    return Array.isArray(parsed) ? parsed : [parsed]
+    const response = await fetchImpl(`${base}/${encoded}`, {
+      headers: { accept: "application/vnd.npm.install-v1+json" },
+      signal: controller.signal,
+    })
+    if (!response.ok)
+      return null
+    const body = await response.json()
+    const manifest = body.versions?.[version]
+    return typeof manifest?.deprecated === "string" ? manifest.deprecated : null
   }
   catch {
     return null
   }
+  finally {
+    clearTimeout(timer)
+  }
 }
 
-/** 主流程：检查全部 pin，返回 { ok, missing, checked }。 */
-export function checkPins(pins, npmrc) {
+/** 并发跑一批任务，限制并发数（registry 侧不友好时别把自己打死）。 */
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length)
+  let cursor = 0
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor
+      cursor += 1
+      results[index] = await worker(items[index], index)
+    }
+  })
+  await Promise.all(runners)
+  return results
+}
+
+/**
+ * 主流程：检查全部 pin。
+ * 返回 { ok, missing, checked, deprecated, errors }：
+ *   - missing  = 版本真的从 registry 下架了（退出码 1）；
+ *   - errors   = 没问出结果（网络/限流/registry 故障，退出码 2）；
+ *   - deprecated = 还在，但被标记废弃（仍可安装，只警告）。
+ */
+/**
+ * 取某个包的现存版本列表（best effort）。
+ * 只在「已经判定某个版本被下架」之后用来给出「可替换为哪个版本」的提示，
+ * 查不到就算了 —— 提示是锦上添花，判定本身不依赖它。
+ */
+export async function fetchAvailableVersions(name, registry, options = {}) {
+  const { fetchImpl = globalThis.fetch, timeoutMs = 15000 } = options
+  const base = registry.replace(/\/+$/, "")
+  const encoded = name.startsWith("@") ? name.replace("/", "%2F") : encodeURIComponent(name)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const response = await fetchImpl(`${base}/${encoded}`, {
+      headers: { accept: "application/vnd.npm.install-v1+json" },
+      signal: controller.signal,
+    })
+    if (!response.ok)
+      return null
+    const body = await response.json()
+    return Object.keys(body.versions ?? {})
+  }
+  catch {
+    return null
+  }
+  finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function checkPins(pins, npmrc, options = {}) {
+  const { concurrency = 8, checkDeprecations = true } = options
   const checked = []
   const missing = []
-  const cache = new Map()
+  const deprecated = []
+  const errors = []
 
-  for (const pin of pins) {
-    const registry = resolveRegistry(pin.name, npmrc)
-    const cacheKey = `${pin.name}@${registry}`
-    if (!cache.has(cacheKey))
-      cache.set(cacheKey, fetchAvailableVersions(pin.name, registry))
-    const available = cache.get(cacheKey)
+  const registries = pins.map(pin => resolveRegistry(pin.name, npmrc))
+  const results = await mapWithConcurrency(pins, concurrency, async (pin, index) => {
+    const registry = registries[index]
+    const existence = await checkVersionExists(pin.name, pin.version, registry, options)
+    if (existence.status !== "exists")
+      return { existence, notice: null, available: null }
+    // 废弃标记只对我们真正在意的包（自有作用域 + 手写 pin）去查：
+    // 第三方传递依赖的废弃与我们无关，查它只是噪音，还慢。
+    const notice = checkDeprecations && pin.detailed
+      ? await fetchDeprecationNotice(pin.name, pin.version, registry, options)
+      : null
+    return { existence, notice, available: null }
+  })
 
-    if (available === null)
-      missing.push({ ...pin, reason: "包在 registry 上不存在", available: [] })
-    else if (!available.includes(pin.version))
-      missing.push({ ...pin, reason: "版本已从 registry 下架", available: available })
-    else
-      checked.push({ ...pin, available })
+  for (const [index, pin] of pins.entries()) {
+    const { existence, notice } = results[index]
+    if (existence.status === "error") {
+      errors.push({ ...pin, reason: existence.reason })
+      continue
+    }
+    if (existence.status === "missing") {
+      // 再取一次版本列表，只为给出「可替换为哪个版本」的提示。
+      const available = await fetchAvailableVersions(pin.name, registries[index], options)
+      missing.push({ ...pin, reason: "版本已从 registry 下架", available: available ?? [] })
+      continue
+    }
+    if (notice) {
+      deprecated.push({ ...pin, reason: notice, available: [] })
+      continue
+    }
+    checked.push({ ...pin, available: [] })
   }
 
-  return { ok: missing.length === 0, missing, checked }
+  return { ok: missing.length === 0 && errors.length === 0, missing, checked, deprecated, errors }
 }
 
 function readIfExists(path) {
@@ -224,18 +374,40 @@ function readIfExists(path) {
   }
 }
 
-export function runCli() {
+export async function runCli(argv = []) {
+  const includeAllScopes = argv.includes("--all")
   const packageJson = JSON.parse(readIfExists(resolve(repoRoot, "package.json")))
   const workspaceYaml = readIfExists(resolve(repoRoot, "pnpm-workspace.yaml"))
   const lockfile = readIfExists(resolve(repoRoot, "pnpm-lock.yaml"))
   const npmrc = parseNpmrc(readIfExists(resolve(repoRoot, ".npmrc")))
 
-  const pins = collectPins({ packageJson, workspaceYaml, lockfile })
-  const result = checkPins(pins, npmrc)
+  const pins = collectPins({ packageJson, workspaceYaml, lockfile, includeAllScopes })
+  const result = await checkPins(pins, npmrc)
 
-  console.log(`检查 ${pins.length} 个被 pin / 被 lock 的版本……\n`)
-  for (const pin of result.checked)
-    console.log(`  ✓ ${pin.name}@${pin.version}  (${pin.source})`)
+  console.log(`检查 ${pins.length} 个被 pin / 被 lock 的版本${includeAllScopes ? "（含全部传递依赖）" : ""}……\n`)
+  // 条目多的时候不逐条刷屏，只在条目少时把明细列出来。
+  if (result.checked.length <= 50) {
+    for (const pin of result.checked)
+      console.log(`  ✓ ${pin.name}@${pin.version}  (${pin.source})`)
+  }
+  else {
+    console.log(`  ✓ ${result.checked.length} 个版本确认可解析（明细略）`)
+  }
+
+  if (result.deprecated.length > 0) {
+    console.log("")
+    for (const pin of result.deprecated)
+      console.warn(`  ⚠ ${pin.name}@${pin.version}  已被标记废弃（仍可安装，不算失败）：${pin.reason}  (${pin.source})`)
+  }
+
+  if (result.errors.length > 0) {
+    console.error("")
+    for (const pin of result.errors)
+      console.error(`  ? ${pin.name}@${pin.version}  无法向 registry 求证：${pin.reason}  (${pin.source})`)
+    console.error("\n这次没能问出结果，不能据此判断版本还在不在 —— 请重跑；持续失败说明是 registry 或网络问题。")
+    console.error("（退出码 2：无法下结论，不等于「版本还在」。）")
+    return 2
+  }
 
   if (!result.ok) {
     console.log("")
@@ -255,4 +427,4 @@ export function runCli() {
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${resolve(process.argv[1])}`).href)
-  process.exit(runCli())
+  process.exit(await runCli(process.argv.slice(2)))
