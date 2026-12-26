@@ -1,0 +1,37 @@
+.github/workflows/pinned-versions.yml
+  s_4592c0311386e4::t_26c8b2f6fb6efe 14-18,25,33-35
+README.md
+  s_c69dd203bb4549::t_7dd4285d453cdd 56,60,62-64,122,124
+docs/mcp-design.md
+  s_c69dd203bb4549::t_6997c476b8493f 6,37,45,49,55-56,62,64-65,67,516,583,618-620,631
+scripts/check-pinned-versions.mjs
+  s_4592c0311386e4::t_33e37808331fbc 25-31,35,160,167,171-174,188-254,256-264,269-286,289-326,329-330,332-344,346-362,365,377-378,384-401,403-410,430
+scripts/check-pinned-versions.test.mjs
+  s_4592c0311386e4::t_3fc7c0dbc0a10e 3,10,171-283
+server/utils/auth-routes.test.ts
+  s_c69dd203bb4549::t_91139b8e097e66 4,11,16,119-123,125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "088b660d204362f78440e290d319788d296923aa",
+  "prompts": {},
+  "sessions": {
+    "s_4592c0311386e4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a1ac22-1ad6-7b43-82b8-31307b876518",
+        "model": "unknown"
+      },
+      "human_author": "xdewx <present150608@sina.com>"
+    },
+    "s_c69dd203bb4549": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afba-4bae-72c1-bddf-ce9bb7e10a5d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "xdewx <present150608@sina.com>"
+    }
+  }
+}
