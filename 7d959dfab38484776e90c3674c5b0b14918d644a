@@ -1,0 +1,14 @@
+docs/food-delivery-mcp-boundary-review.md
+  h_6539c3a3cd32c4 1-262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7d959dfab38484776e90c3674c5b0b14918d644a",
+  "prompts": {},
+  "humans": {
+    "h_6539c3a3cd32c4": {
+      "author": "xdewx <present150608@sina.com>"
+    }
+  }
+}
